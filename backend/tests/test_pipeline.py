@@ -117,3 +117,21 @@ def test_years_are_not_metrics():
 def test_sanitize_rewrite_keeps_only_original_numbers():
     out = pipeline.sanitize_rewrite("Served 100+ teams", "Served 100+ teams with 99.9% uptime for [N users]")
     assert out == "Served 100+ teams with [X%] uptime for [N users]"
+
+
+def test_digits_inside_names_are_not_metrics():
+    assert not pipeline.has_metric("Deployed the app on AWS EC2 and S3")
+    assert not pipeline.has_metric("Added OAuth2 login and HTML5 pages")
+    assert pipeline.has_metric("Cut p95 latency by 40%")
+
+
+@pytest.mark.parametrize(
+    "original, rewrite",
+    [
+        ("Ranked in the top 10, out of 200 teams", "Ranked in the top 10 out of 200 teams"),
+        ("Grew the club to 500.", "Grew the club to 500 members."),
+        ("Served 1000 users", "Served 1,000 users"),
+    ],
+)
+def test_sanitize_rewrite_keeps_real_numbers_next_to_punctuation(original, rewrite):
+    assert pipeline.sanitize_rewrite(original, rewrite) == rewrite

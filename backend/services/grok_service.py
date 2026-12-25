@@ -142,14 +142,18 @@ _BULLET_SYSTEM = (
 )
 
 _WEAK_OPENERS = re.compile(r"^(worked on|responsible for|helped|assisted|involved in|participated in)\b", re.I)
-_METRIC = re.compile(r"\d")
-_NUMBER_OUTSIDE_BRACKETS = re.compile(r"\[[^\]]*\]|(~?\d[\d,.]*(?:\s?%|\+|x\b|k\b|ms\b)?)", re.I)
+# A number that stands on its own. Digits glued to letters (EC2, S3, OAuth2, HTML5) are names,
+# and a match never ends on punctuation, so "500." and "10," read as 500 and 10.
+_NUMBER = re.compile(r"(?<![A-Za-z\d])\d(?:[\d,.]*\d)?")
+_NUMBER_OUTSIDE_BRACKETS = re.compile(
+    rf"\[[^\]]*\]|(~?{_NUMBER.pattern}(?:\s?%|\+|x\b|k\b|ms\b)?)", re.I
+)
 
 
 def has_metric(bullet: str) -> bool:
     # Any number counts (team size, %, users, ranks). Years alone don't.
     without_years = re.sub(r"\b(19|20)\d{2}\b", "", bullet)
-    return bool(_METRIC.search(without_years))
+    return bool(_NUMBER.search(without_years))
 
 
 def has_strong_verb(bullet: str) -> bool:
@@ -165,12 +169,12 @@ def uses_job_skills(bullet: str, jd_keywords: list[str]) -> bool:
 
 def sanitize_rewrite(original: str, improved: str) -> str:
     """Replace any number in the rewrite that isn't in the original with a [placeholder]."""
-    known = set(re.findall(r"\d[\d,.]*", original))
+    known = {n.replace(",", "") for n in _NUMBER.findall(original)}
 
     def fix(m: re.Match) -> str:
         if m.group(1) is None:  # a [placeholder] already
             return m.group(0)
-        digits = re.match(r"~?(\d[\d,.]*)", m.group(1)).group(1).rstrip(".,")
+        digits = _NUMBER.search(m.group(1)).group(0).replace(",", "")
         if digits in known:
             return m.group(0)
         return "[X%]" if "%" in m.group(1) else "[X]"
