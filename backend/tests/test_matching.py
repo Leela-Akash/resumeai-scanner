@@ -56,3 +56,10 @@ def test_specific_skill_proves_general_one():
     assert keywords_match("SQL", "MySQL")
     assert keywords_match("API design", "RESTful APIs")
     assert not keywords_match("MySQL", "SQL")  # the reverse isn't true
+
+
+def test_rest_api_design_is_proven_by_a_rest_api():
+    assert keywords_match("REST API design", "REST API")
+    assert keywords_match("API development", "FastAPI")
+    result = match_keywords(["REST API design"], ["REST API"], resume_text="Built a REST API in Python")
+    assert result["missing_keywords"] == []

@@ -15,9 +15,12 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+MAX_BODY_BYTES = 6 * 1024 * 1024  # a 5MB PDF, the job description and form overhead
+
 # Initialize Firebase on startup
 import services.firebase_service  # noqa: F401
 
+from middleware.body_limit import BodyLimitMiddleware
 from routes.analyze import router as analyze_router
 from routes.history import router as history_router
 from services.llm import close_client
@@ -35,6 +38,22 @@ app = FastAPI(title="ResumeAI Scanner API", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+
+# Middleware added later wraps what was added earlier, so CORS goes last: the website
+# can then read every response, including the errors produced below it.
+@app.middleware("http")
+async def errors_and_headers(request: Request, call_next):
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        response = JSONResponse(status_code=500, content={"detail": "Internal server error. Please try again."})
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -44,19 +63,9 @@ app.add_middleware(
         "https://www.getshortlisted.me",
         "https://leela-akash.github.io",
     ],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
-
-
-@app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
-    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Internal server error. Please try again."},
-    )
 
 
 app.include_router(analyze_router, prefix="/api")
@@ -69,6 +78,8 @@ async def health():
     firebase_status = "up" if os.getenv("FIREBASE_PROJECT_ID") else "missing_key"
     return {
         "status": "healthy",
+        # Which build is live. Render sets this variable on every deploy.
+        "commit": os.getenv("RENDER_GIT_COMMIT", "")[:7],
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "services": {
             "groq": groq_status,

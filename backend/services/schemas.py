@@ -28,8 +28,14 @@ class KeywordSet(BaseModel):
     tools_frameworks: list[str] = Field(default_factory=list)
     soft_skills: list[str] = Field(default_factory=list)
     certifications: list[str] = Field(default_factory=list)
+    job_title: str = ""  # only asked for when reading a job description
 
-    @field_validator("*", mode="before")
+    @field_validator("job_title", mode="before")
+    @classmethod
+    def _clean_title(cls, v: object) -> str:
+        return (_clean_list([v], limit=1) or [""])[0]
+
+    @field_validator("technical_skills", "tools_frameworks", "soft_skills", "certifications", mode="before")
     @classmethod
     def _clean(cls, v: object) -> list[str]:
         return _clean_list(v, limit=40)

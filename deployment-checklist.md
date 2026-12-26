@@ -28,7 +28,8 @@ Test analyze endpoint via frontend:
 Test history endpoint:
 - [ ] After a scan, go to History page
 - [ ] Past scan appears with correct job title, score, date
-- [ ] Clicking "View Result" shows full result
+- [ ] "Open" shows the full report
+- [ ] "Delete" asks first, then removes the report
 
 ---
 
@@ -41,17 +42,16 @@ npm run dev
 
 Open http://localhost:5173
 
-- [ ] Login page loads correctly
+- [ ] Landing page loads correctly
 - [ ] Google login popup opens and completes
-- [ ] After login, user photo and name appear in navbar
+- [ ] After sign-in, the header shows New scan, History and Sign out
 - [ ] Scan page loads with upload box and textarea
 - [ ] PDF drag and drop works
-- [ ] "Analyze Now" button triggers loading spinner
+- [ ] "Analyse my resume" shows progress
 - [ ] Result page shows all sections
 - [ ] History page shows past scans
-- [ ] Pricing page shows 3 cards
-- [ ] Logout works and returns to login page
-- [ ] After 3 scans, upgrade modal appears
+- [ ] Privacy page opens, signed in and signed out
+- [ ] Sign out returns to the landing page
 
 ---
 
@@ -59,6 +59,8 @@ Open http://localhost:5173
 
 ```bash
 cd frontend
+npm run lint
+npm test
 npm run build
 ```
 
@@ -97,7 +99,7 @@ In DevTools → Toggle device toolbar (Ctrl+Shift+M)
 Test on these sizes:
 - [ ] iPhone SE (375px) — upload box visible, button clickable
 - [ ] iPhone 12 (390px) — result card readable
-- [ ] iPad (768px) — pricing cards layout correct
+- [ ] iPad (768px) — history cards read well
 - [ ] Desktop (1280px) — full layout looks good
 
 ---
@@ -115,8 +117,9 @@ Test on these sizes:
 ## Deploy Commands
 
 ```bash
-# Backend — auto-deploys on Render when you push to main
+# Backend first: push, then in Render choose Manual Deploy → Deploy latest commit
 git push origin main
+# Check that /health shows the new commit before deploying the frontend
 
 # Frontend
 cd frontend

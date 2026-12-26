@@ -1,4 +1,4 @@
-import fitz
+import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,9 +11,9 @@ AUTH = {"Authorization": "Bearer user1"}
 
 
 def make_pdf(text: str) -> bytes:
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_textbox(fitz.Rect(50, 50, 550, 800), text)
+    page.insert_textbox(pymupdf.Rect(50, 50, 550, 800), text)
     data = doc.tobytes()
     doc.close()
     return data
@@ -68,8 +68,14 @@ def test_rejects_short_job_description(client):
     assert post(client, jd="Java dev").status_code == 400
 
 
+def test_newlines_are_not_counted_twice(client):
+    # Browsers send "\r\n"; the textarea limit counts each newline once.
+    jd = ("Java developer\r\n" * 533)  # 7,995 characters on screen
+    assert post(client, jd=jd).status_code == 200
+
+
 def test_rejects_image_only_pdf(client):
-    blank = fitz.open(); blank.new_page(); data = blank.tobytes(); blank.close()
+    blank = pymupdf.open(); blank.new_page(); data = blank.tobytes(); blank.close()
     r = post(client, pdf=data)
     assert r.status_code == 422
     assert "scanned image" in r.json()["detail"]

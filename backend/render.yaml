@@ -1,12 +1,11 @@
 services:
   - type: web
     name: resumeai-scanner
-    env: python
-    region: oregon
+    runtime: docker
+    region: singapore
     plan: free
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    autoDeploy: false
     healthCheckPath: /health
     envVars:
       - key: GROQ_API_KEY
@@ -19,5 +18,7 @@ services:
         sync: false
       - key: FREE_SCAN_LIMIT
         value: "0"
+      - key: DAILY_SCAN_LIMIT
+        value: "30"
       - key: FRONTEND_URL
         value: https://getshortlisted.me

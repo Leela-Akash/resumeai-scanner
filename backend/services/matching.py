@@ -25,6 +25,10 @@ _ALIASES: dict[str, set[str]] = {
     "machine learning": {"ml", "machine learning"},
     "spring boot": {"spring boot", "springboot"},
     "golang": {"go", "golang"},
+    "api design": {
+        "api design", "api development", "rest api design", "rest api development",
+        "restful api design", "restful api development",
+    },
 }
 _ALIAS_LOOKUP = {spelling: canon for canon, spellings in _ALIASES.items() for spelling in spellings}
 

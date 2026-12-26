@@ -73,3 +73,15 @@ async def test_empty_content_is_retried(monkeypatch):
     _mock_client(monkeypatch, [_ok(None), _ok('{"technical_skills": ["Go"]}')])
     result = await complete_json("s", "u", KeywordSet)
     assert result.technical_skills == ["Go"]
+
+
+@pytest.mark.asyncio
+async def test_retries_when_the_provider_cannot_produce_json(monkeypatch):
+    failed = (400, {"error": {"code": "json_validate_failed"}})
+    _mock_client(monkeypatch, [failed, _ok('{"technical_skills": ["Go"]}')])
+    assert (await complete_json("s", "u", KeywordSet)).technical_skills == ["Go"]
+
+
+def test_job_title_is_cleaned_like_other_fields():
+    assert KeywordSet.model_validate({"job_title": "  Backend   Engineer. "}).job_title == "Backend Engineer"
+    assert KeywordSet.model_validate({"job_title": ["x"]}).job_title == ""
