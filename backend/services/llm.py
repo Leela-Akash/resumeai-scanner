@@ -123,6 +123,10 @@ async def _post(payload: dict) -> str:
             logger.warning("Groq %s, retrying in %.1fs", last_error, delay)
             await asyncio.sleep(min(delay, 10))
             continue
+        elif response.status_code == 400 and "json_validate_failed" in response.text:
+            # The model failed to produce valid JSON this time; another attempt usually works.
+            last_error = "invalid JSON from model"
+            continue
         else:
             # 4xx (bad key, bad request) won't fix itself on retry. Log details, raise a generic error.
             logger.error("Groq HTTP %d: %s", response.status_code, response.text[:300])

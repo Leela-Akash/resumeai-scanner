@@ -33,8 +33,25 @@ def _create_user(uid, email, name, photo):
 
 
 def _save_scan(uid, data):
-    STORE.scans.append({"userId": uid, **data})
-    return f"scan{len(STORE.scans)}"
+    scan_id = f"scan{len(STORE.scans) + 1}"
+    STORE.scans.append({**data, "userId": uid, "id": scan_id})
+    return scan_id
+
+
+def _get_scans(uid, limit=50):
+    return [{"id": s["id"], **s} for s in STORE.scans if s["userId"] == uid][:limit]
+
+
+def _delete_scan(uid, scan_id):
+    before = len(STORE.scans)
+    STORE.scans[:] = [s for s in STORE.scans if not (s["id"] == scan_id and s["userId"] == uid)]
+    return len(STORE.scans) < before
+
+
+def _delete_user_data(uid):
+    before = len(STORE.scans)
+    STORE.scans[:] = [s for s in STORE.scans if s["userId"] != uid]
+    return before - len(STORE.scans)
 
 
 def _increment(uid):
@@ -44,7 +61,9 @@ def _increment(uid):
 fake.create_user = _create_user
 fake.save_scan = _save_scan
 fake.increment_scan_count = _increment
-fake.get_user_scans = lambda uid, limit=50: [s for s in STORE.scans if s["userId"] == uid][:limit]
+fake.get_user_scans = _get_scans
+fake.delete_scan = _delete_scan
+fake.delete_user_data = _delete_user_data
 sys.modules["services.firebase_service"] = fake
 
 

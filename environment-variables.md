@@ -17,6 +17,8 @@ Set these in Render Dashboard → your service → Environment tab.
 | `FRONTEND_URL` | Your frontend domain | `https://getshortlisted.me` |
 | `FREE_SCAN_LIMIT` | Optional. Scans allowed per free user. `0` or unset = unlimited | Leave unset until paid plans exist |
 | `GROQ_MODEL` | Optional. Groq model id | Defaults to `openai/gpt-oss-120b` |
+| `DAILY_SCAN_LIMIT` | Optional. Most scans one user can run per day, to protect your Groq quota | Defaults to `30` |
+| `PDF_MEMORY_LIMIT_MB` | Optional. Memory cap for the PDF reader (Linux only) | Defaults to `150` |
 
 ### FIREBASE_PRIVATE_KEY format on Render
 Paste the key exactly as it appears in the JSON file.
@@ -27,7 +29,8 @@ Do NOT wrap in quotes on Render.
 
 ## Frontend — .env (Production)
 
-File: `frontend/.env` — committed to git, used in production builds.
+File: `frontend/.env` — NOT committed to git, used in production builds.
+`.env.local` and `.env.production.local` override it; `npm run deploy` refuses to publish a local backend address.
 
 | Variable | Value |
 |---|---|

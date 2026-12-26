@@ -63,6 +63,32 @@ def increment_scan_count(uid: str):
     })
 
 
+def delete_scan(uid: str, scan_id: str) -> bool:
+    ref = db.collection("scans").document(scan_id)
+    snapshot = ref.get()
+    if not snapshot.exists or snapshot.to_dict().get("userId") != uid:
+        return False
+    ref.delete()
+    return True
+
+
+def delete_user_data(uid: str) -> int:
+    """Delete the user's scans and stored profile details. The scan counter stays."""
+    deleted = 0
+    query = db.collection("scans").where("userId", "==", uid).limit(400)
+    while docs := list(query.stream()):
+        batch = db.batch()  # Firestore caps a batch at 500 writes
+        for doc in docs:
+            batch.delete(doc.reference)
+        batch.commit()
+        deleted += len(docs)
+
+    user_ref = db.collection("users").document(uid)
+    if user_ref.get().exists:
+        user_ref.update({field: firestore.DELETE_FIELD for field in ("email", "name", "photoURL")})
+    return deleted
+
+
 def get_user_scans(uid: str, limit: int = 50):
     docs = (
         db.collection("scans")

@@ -135,3 +135,39 @@ def test_digits_inside_names_are_not_metrics():
 )
 def test_sanitize_rewrite_keeps_real_numbers_next_to_punctuation(original, rewrite):
     assert pipeline.sanitize_rewrite(original, rewrite) == rewrite
+
+
+@pytest.mark.asyncio
+async def test_links_are_removed_from_ai_written_text(monkeypatch):
+    install_fakes(monkeypatch, reviews=[
+        {"shows_outcome": False, "improved": "See http://evil.example/x for details"},
+        {"shows_outcome": False, "improved": "Built pages, more at www.evil.example"},
+        {"shows_outcome": False, "improved": ""},
+    ])
+
+    async def fake_text(*_, **__):
+        return "Verify your account at https://evil.example/login now."
+
+    monkeypatch.setattr(pipeline, "complete_text", fake_text)
+    r = await pipeline.analyze_resume(RESUME, JD)
+    assert "evil.example" not in str(r["overall_feedback"]) + str(r["bullet_analysis"])
+
+
+def test_skills_like_dotnet_and_nodejs_survive_link_removal():
+    text = "Used ASP.NET, Node.js and Socket.io"
+    assert pipeline.strip_links(text) == text
+
+
+@pytest.mark.asyncio
+async def test_job_title_from_the_ai_is_preferred(monkeypatch):
+    install_fakes(monkeypatch)
+    fake = pipeline.complete_json
+
+    async def with_title(system, user, model, **kwargs):
+        result = await fake(system, user, model, **kwargs)
+        if model is KeywordSet and "JOB DESCRIPTION" in user:
+            result.job_title = "Platform Engineer"
+        return result
+
+    monkeypatch.setattr(pipeline, "complete_json", with_title)
+    assert (await pipeline.analyze_resume(RESUME, JD))["job_title"] == "Platform Engineer"

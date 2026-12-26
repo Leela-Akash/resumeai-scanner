@@ -1,58 +1,77 @@
-import { useState } from 'react'
+import { useEffect } from 'react'
+import Report from './components/Report'
+import Shell from './components/Shell'
+import { Loading } from './components/ui'
 import { useAuth } from './hooks/useAuth'
-import Navbar from './components/Navbar'
-import UploadSection from './components/UploadSection'
-import ResultCard from './components/ResultCard'
-import LoginPage from './pages/LoginPage'
-import HistoryPage from './pages/HistoryPage'
-import PricingPage from './pages/PricingPage'
+import { useScan } from './hooks/useScan'
+import { navigate, usePath } from './lib/router'
+import History, { SavedReport } from './pages/History'
+import Landing from './pages/Landing'
+import Privacy from './pages/Privacy'
+import Scan from './pages/Scan'
 
-export default function App() {
-  const { user } = useAuth()
-  const [result, setResult] = useState(null)
-  const [currentPage, setCurrentPage] = useState('scan')
+const TITLES = { '/report': 'Your report', '/history': 'History', '/privacy': 'Privacy' }
 
-  if (user === undefined) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-        <svg className="animate-spin h-10 w-10 text-indigo-400" viewBox="0 0 24 24" fill="none">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-        </svg>
-      </div>
-    )
-  }
+function CurrentReport({ scan }) {
+  const { result, setUnseen, setJd } = scan
 
-  if (!user) return <LoginPage />
+  useEffect(() => setUnseen(false), [setUnseen])
 
-  const handleResult = (data) => {
-    setResult(data)
-    setCurrentPage('scan')
-  }
-
-  const renderPage = () => {
-    if (currentPage === 'history') return <HistoryPage user={user} onViewResult={(r) => { setResult(r); setCurrentPage('scan') }} />
-    if (currentPage === 'pricing') return <PricingPage />
-    return result
-      ? <ResultCard result={result} onScanAgain={() => setResult(null)} />
-      : <UploadSection onResult={handleResult} />
+  const anotherJob = () => {
+    setJd('')
+    navigate('/')
   }
 
   return (
-    <div className="min-h-screen bg-slate-900">
-      <Navbar user={user} onNavigate={(page) => { setCurrentPage(page); setResult(null) }} currentPage={currentPage} />
-
-      <div className="max-w-4xl mx-auto px-6 py-10">
-        {currentPage === 'scan' && !result && (
-          <div className="text-center mb-10">
-            <h1 className="text-5xl font-extrabold text-white tracking-tight">
-              Resume<span className="text-indigo-400">AI</span> Scanner
-            </h1>
-            <p className="text-slate-400 mt-3 text-xl">Get your ATS score in 10 seconds</p>
-          </div>
-        )}
-        {renderPage()}
+    <div className="container-page max-w-3xl py-10">
+      <Report result={result} subtitle={result.id ? 'Saved to your history.' : 'This report couldn’t be saved to your history, so save a copy now.'} />
+      <div className="no-print mt-6 flex flex-wrap gap-3">
+        <button type="button" onClick={anotherJob} className="btn-primary">
+          Check another job
+        </button>
+        <button type="button" onClick={() => window.print()} className="btn-secondary">
+          Save as PDF
+        </button>
       </div>
     </div>
   )
+}
+
+/** Everything a signed-in user can see. */
+function Workspace({ user, path }) {
+  const scan = useScan()
+
+  let page
+  if (path === '/history') page = <History onDeleted={scan.forget} />
+  else if (path.startsWith('/history/')) page = <SavedReport key={path} id={path.slice('/history/'.length)} />
+  else if (path === '/privacy') page = <Privacy />
+  else if (path === '/report' && scan.result) page = <CurrentReport scan={scan} />
+  else page = <Scan scan={scan} />
+
+  return (
+    <Shell user={user} path={path} reportReady={scan.unseen && path !== '/report'}>
+      {page}
+    </Shell>
+  )
+}
+
+export default function App() {
+  const { user } = useAuth()
+  const path = usePath()
+
+  useEffect(() => {
+    const title = TITLES[path.startsWith('/history') ? '/history' : path]
+    document.title = title ? `${title} · GetShortlisted` : 'GetShortlisted: free resume ATS checker'
+  }, [path])
+
+  if (user === undefined) return <Loading label="Loading…" />
+  if (!user) {
+    return (
+      <Shell user={null} path={path}>
+        {path === '/privacy' ? <Privacy /> : <Landing />}
+      </Shell>
+    )
+  }
+  // Keyed by user: one account's file, job text and report can never reach the next one.
+  return <Workspace key={user.uid} user={user} path={path} />
 }

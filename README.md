@@ -1,7 +1,7 @@
 # GetShortlisted — ResumeAI Scanner
 
 Upload a resume PDF, paste a job description, and get an ATS-style score with the exact
-keywords you're missing and a review of every bullet point.
+keywords you're missing and a review of your first 8 bullet points.
 
 **Live:** https://getshortlisted.me
 
@@ -51,14 +51,14 @@ Design decisions:
 | Layer | Technology |
 |---|---|
 | Frontend | React 18, Vite, Tailwind CSS |
-| Backend | Python 3.11, FastAPI, Pydantic v2 |
+| Backend | Python 3.12, FastAPI, Pydantic v2 |
 | AI | Groq API (GPT-OSS 120B, configurable via `GROQ_MODEL`) |
 | Matching | RapidFuzz |
 | PDF | PyMuPDF |
 | Auth | Firebase Authentication (Google) |
 | Database | Cloud Firestore, accessed only by the backend (rules deny browser access) |
 | Hosting | GitHub Pages (frontend), Render (backend, Docker) |
-| CI | GitHub Actions: backend tests + frontend build |
+| CI | GitHub Actions: backend tests; frontend lint, tests and build |
 
 Paid plans aren't built yet. The free-scan limit is controlled by `FREE_SCAN_LIMIT`
 (unset = unlimited).
@@ -72,8 +72,10 @@ All `/api` routes need a Firebase ID token: `Authorization: Bearer <token>`.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Liveness + whether Groq/Firebase are configured |
-| `POST` | `/api/analyze` | `multipart/form-data`: `resume` (PDF ≤ 5MB, ≤ 5 pages), `job_description` (50–8,000 chars). Rate limit 10/min per IP |
+| `POST` | `/api/analyze` | `multipart/form-data`: `resume` (PDF ≤ 5MB, ≤ 5 pages), `job_description` (50–8,000 chars). Rate limit 10/min and 30/day per user |
 | `GET` | `/api/history?limit=50` | The signed-in user's past scans, newest first |
+| `DELETE` | `/api/history/{id}` | Delete one of your scans |
+| `DELETE` | `/api/history` | Delete all your scans and stored name, email and photo |
 
 Errors: `400` bad input · `401` bad token · `403 FREE_LIMIT_REACHED` · `413` file too large ·
 `422` unreadable/scanned PDF · `429` rate limited · `503` AI provider unavailable.
@@ -85,7 +87,7 @@ Errors: `400` bad input · `401` bad token · `403 FREE_LIMIT_REACHED` · `413` 
 ### Backend
 ```bash
 cd backend
-python3.11 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
+python3.12 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements-dev.txt
 cp .env.example .env    # fill in values, see environment-variables.md
 python main.py          # http://localhost:8000
@@ -101,17 +103,18 @@ Tests replace Firebase and Groq with fakes, so they need no credentials or netwo
 ### Frontend
 ```bash
 cd frontend
-npm install
+npm install             # Node 22.12 or newer
 # frontend/.env.local -> VITE_BACKEND_URL=http://localhost:8000 plus Firebase web config
 npm run dev             # http://localhost:5173
+npm run lint && npm test
 ```
 
 ---
 
 ## Deployment
 
-- **Backend:** Render web service, root `backend`, uses `render.yaml`. Auto-deploys on push to `main`.
-- **Frontend:** `cd frontend && npm run deploy` (builds and pushes to `gh-pages`).
+- **Backend:** Render Docker web service, root `backend`. Deploys are started by hand: Manual Deploy → Deploy latest commit. Deploy it before the frontend when the API changes.
+- **Frontend:** `cd frontend && npm run deploy` (checks, builds and pushes to `gh-pages`).
 - **Firestore rules:** paste `firestore.rules` into Firebase Console → Firestore → Rules.
 - Full variable list: `environment-variables.md`. Rollback steps: `rollback-guide.md`.
 
@@ -125,18 +128,20 @@ Render's free tier sleeps when idle, so the first request after a while takes ~5
 backend/
   main.py                    FastAPI app, CORS, rate limiting, health
   routes/analyze.py          upload validation -> pipeline -> save
-  routes/history.py          paginated scan history
-  middleware/                Firebase token verification, free-plan limit
+  routes/history.py          scan history and deletion
+  middleware/                Firebase token verification, free-plan and upload-size limits
   services/grok_service.py   pipeline orchestrator (stages 1–5)
   services/llm.py            Groq client: JSON mode, validation, retries
   services/schemas.py        Pydantic models for LLM output
   services/matching.py       keyword normalisation + matching
   services/experience.py     experience-section parsing
-  services/pdf_service.py    PDF text extraction + checks
+  services/pdf_service.py    PDF checks; pdf_worker.py reads it in a memory-capped process
   tests/                     pytest suite (no network)
 frontend/src/
-  components/                upload, results, score UI
-  firebase/                  auth config; history via the backend API
-  hooks/useAuth.js
+  pages/                     landing, scan, history, privacy
+  components/                header/footer, report, shared pieces
+  hooks/                     sign-in state, the scan in progress
+  lib/                       routing, error messages, formatting
+  firebase/                  sign-in config
 firestore.rules              Firestore security rules
 ```

@@ -2,15 +2,68 @@
 @tailwind components;
 @tailwind utilities;
 
-html {
-  font-size: 16px;
-  zoom: 1;
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand;
+  }
 }
 
-body {
-  background-color: #0f172a;
-  color: #f1f5f9;
-  font-family: 'Inter', sans-serif;
-  min-width: 100vw;
-  overflow-x: hidden;
+@layer components {
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply btn bg-brand text-white hover:bg-brand-dark;
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-white text-ink hover:border-ink-soft;
+  }
+  .btn-danger {
+    @apply btn border border-bad bg-white text-bad hover:bg-bad-tint;
+  }
+  .sheet {
+    @apply rounded-2xl border border-line bg-white shadow-sheet;
+  }
+  .container-page {
+    @apply mx-auto w-full max-w-5xl px-4 sm:px-6;
+  }
+  .prose-link {
+    @apply font-medium text-brand underline underline-offset-4 hover:text-brand-dark;
+  }
+  /* The one decorative flourish: a highlighter stroke under key words. */
+  .marked {
+    background: linear-gradient(transparent 58%, theme('colors.marker') 58%, theme('colors.marker') 92%, transparent 92%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .sheet {
+    box-shadow: none;
+  }
+  .avoid-break {
+    break-inside: avoid;
+  }
 }

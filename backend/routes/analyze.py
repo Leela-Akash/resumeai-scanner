@@ -8,7 +8,7 @@ from services.firebase_service import increment_scan_count, save_scan
 from services.grok_service import analyze_resume
 from services.llm import LLMError
 from services.pdf_service import PDFError, extract_text
-from services.rate_limit import limiter
+from services.rate_limit import analyze_limit, limiter
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -19,14 +19,14 @@ MAX_JD_CHARS = 8_000
 
 
 @router.post("/analyze")
-@limiter.limit("10/minute")
+@limiter.limit(analyze_limit)
 async def analyze(
     request: Request,
     resume: UploadFile = File(...),
     job_description: str = Form(...),
     user: dict = Depends(check_subscription),
 ):
-    jd = job_description.strip()
+    jd = job_description.replace("\r\n", "\n").strip()
     if len(jd) < MIN_JD_CHARS:
         raise HTTPException(400, "Paste the full job description (at least a few sentences).")
     if len(jd) > MAX_JD_CHARS:

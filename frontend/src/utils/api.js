@@ -7,7 +7,8 @@ const api = axios.create({
   timeout: 120000,
 })
 
-// Attach Firebase token to every request
+// Attach the Firebase token to every request. History is read through the backend:
+// the browser never talks to Firestore directly.
 api.interceptors.request.use(async (config) => {
   const user = auth.currentUser
   if (user) {
@@ -17,18 +18,19 @@ api.interceptors.request.use(async (config) => {
   return config
 })
 
-// Global 403 handler — caller can listen for FREE_LIMIT_REACHED
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (
-      error.response?.status === 403 &&
-      error.response?.data?.detail === 'FREE_LIMIT_REACHED'
-    ) {
-      window.dispatchEvent(new CustomEvent('free-limit-reached'))
-    }
-    return Promise.reject(error)
-  }
-)
+export async function analyzeResume(file, jobDescription) {
+  const form = new FormData()
+  form.append('resume', file)
+  form.append('job_description', jobDescription)
+  const { data } = await api.post('/api/analyze', form)
+  return data
+}
 
-export default api
+export async function getScans() {
+  const { data } = await api.get('/api/history')
+  return data
+}
+
+export const deleteScan = (id) => api.delete(`/api/history/${encodeURIComponent(id)}`)
+
+export const deleteAllData = () => api.delete('/api/history')
